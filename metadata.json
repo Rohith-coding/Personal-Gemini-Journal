@@ -1,0 +1,8 @@
+{
+  "name": "Remix Personal Gemini Journal",
+  "description": "A calm, privacy-focused personal journal sanctuary with Google authentication, private Firestore persistence, secure multi-turn Gemini reflection, and structured session summaries.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,62 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    // User profile document
+    match /users/{uid} {
+      allow read, write: if isOwner(uid);
+
+      // Private journal sessions: users/{uid}/journalSessions/{sessionId}
+      match /journalSessions/{sessionId} {
+        allow read, delete: if isOwner(uid);
+        
+        allow create: if isOwner(uid) &&
+          request.resource.data.keys().hasAll(['title', 'createdAt', 'updatedAt', 'summary', 'mood', 'tags', 'actionItems']) &&
+          isValidString(request.resource.data.title, 200) &&
+          request.resource.data.tags is list &&
+          request.resource.data.actionItems is list;
+
+        allow update: if isOwner(uid) &&
+          isValidString(request.resource.data.title, 200) &&
+          request.resource.data.tags is list &&
+          request.resource.data.actionItems is list;
+
+        // Subcollection: users/{uid}/journalSessions/{sessionId}/messages/{messageId}
+        match /messages/{messageId} {
+          allow read, delete: if isOwner(uid);
+          allow create: if isOwner(uid) &&
+            request.resource.data.keys().hasAll(['role', 'content', 'createdAt']) &&
+            (request.resource.data.role == 'user' || request.resource.data.role == 'model') &&
+            isValidString(request.resource.data.content, 20000);
+          allow update: if false;
+        }
+      }
+
+      // Private weekly digests: users/{uid}/weeklyDigests/{digestId}
+      match /weeklyDigests/{digestId} {
+        allow read, delete: if isOwner(uid);
+        allow create: if isOwner(uid) &&
+          request.resource.data.keys().hasAll(['startDate', 'endDate', 'recurringThemes', 'moodTrend', 'wins', 'suggestedFocus', 'reflection', 'sessionCount', 'createdAt']) &&
+          request.resource.data.recurringThemes is list &&
+          request.resource.data.wins is list &&
+          request.resource.data.suggestedFocus is list &&
+          request.resource.data.sessionCount is number;
+        allow update: if false;
+      }
+    }
+  }
+}
