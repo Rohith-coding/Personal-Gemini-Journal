@@ -6,10 +6,10 @@ A privacy-first, mindful reflection sanctuary featuring Google Authentication, u
 
 ## 1. Architecture Overview
 
-- **Frontend**: React 18 with Vite, Tailwind CSS, Lucide Icons, and React Router.
+- **Frontend**: React 19 with Vite, Tailwind CSS, Lucide Icons, and React Router.
 - **Backend API**: Express server running on port 3000 as Vite middleware in development and a standalone service in production (`dist/server.cjs`).
 - **Authentication**: Firebase Authentication with Google Sign-In (`select_account` prompt and local persistence).
-- **Database**: Cloud Firestore provisioned with database ID `ai-studio-personalgeminijo-76da7f23-6d0e-4e30-8e07-61b46d4da939`.
+- **Database**: Cloud Firestore, with the database selected by `firestoreDatabaseId`.
 - **AI Synthesis**: Google Gen AI SDK (`@google/genai`) using `gemini-2.5-flash` with structured JSON schema outputs.
 
 ---
@@ -58,33 +58,46 @@ A privacy-first, mindful reflection sanctuary featuring Google Authentication, u
 
 ## 4. Setup & Running Locally
 
-### Prerequisites
-- Node.js 20+
-- Valid Firebase Project configuration (populated in `firebase-applet-config.json`)
-- Gemini API Key configured in your environment
+### 1. Clone and install
 
-### Environment Configuration
-Create a `.env` file referencing `.env.example`:
-```bash
-GEMINI_API_KEY="your-gemini-api-key"
-```
+Use Node.js 22 LTS and npm.
 
-### Installation
 ```bash
+git clone https://github.com/Rohith-coding/Personal-Gemini-Journal.git
+cd Personal-Gemini-Journal
 npm install
 ```
 
-### Development
+### 2. Configure a development Firebase project
+
+1. Register a web app in a Firebase project you control. In [`firebase-applet-config.json`](firebase-applet-config.json), replace the existing web app values with the values from **Project settings → Your apps**. The client and server both read this file; the `VITE_FIREBASE_*` entries in `.env.example` do not override it.
+2. [Enable Google sign-in](https://firebase.google.com/docs/auth/web/google-signin) under **Authentication → Sign-in method**. In your development project, add `localhost` under **Authentication → Settings → Authorized domains** if it is not already listed.
+3. Create a Firestore database and set `firestoreDatabaseId` in the config to its exact ID. For the default database, use `(default)`. Apply [`firestore.rules`](firestore.rules) to that database before creating entries; don't open the database to public reads or writes.
+
+### 3. Add the Gemini key and start
+
+Copy [`.env.example`](.env.example) to `.env` in the repo root and replace the placeholder:
+
+```dotenv
+GEMINI_API_KEY=your-gemini-api-key
+```
+
+Keep `.env` local and never prefix the Gemini key with `VITE_`. The key is used by the server when an AI feature is called.
+
 ```bash
 npm run dev
 ```
-The application runs on `http://localhost:3000`.
 
-### Production Build
-```bash
-npm run build
-npm start
-```
+Open [http://localhost:3000](http://localhost:3000). For a quick startup check, open [http://localhost:3000/api/health](http://localhost:3000/api/health) and look for `"status":"ok"`. This checks the server only. To check the full flow, sign in with a test account and use a fictional entry to try chat and summary generation.
+
+### If setup gets stuck
+
+| Symptom | Check |
+| --- | --- |
+| `auth/unauthorized-domain` | Add `localhost` to the authorized domains of the development Firebase project and use the documented localhost URL. |
+| Firestore permission denied | Make sure you're signed in and the repository rules are deployed to the database named in `firestoreDatabaseId`. |
+| The health endpoint works but chat or summary fails | Check the server-side `GEMINI_API_KEY` and restart the dev server after editing `.env`. |
+| Port 3000 is already in use | Stop the other local process using that port. The server currently listens on port 3000. |
 
 ---
 
@@ -109,18 +122,17 @@ npm start
    - Verify mood trend, recurring themes, wins, and suggested focus render cleanly.
 
 5. **Security Isolation**:
-   - Verify unauthenticated requests to `/api/*` return `401 Unauthorized`.
+   - Verify unauthenticated requests to the protected chat, summary, and digest endpoints return `401 Unauthorized`. The health endpoint is public.
    - Verify accessing Firestore collections of another user returns permission denied.
 
 ---
 
-## 6. Deployment Steps
+## 6. Production Build
 
-1. **Deploy Firestore Rules**:
-   - Rules in `firestore.rules` are deployed via `deploy_firebase` or Firebase CLI:
-     ```bash
-     firebase deploy --only firestore:rules
-     ```
-2. **Deploy to Cloud Run / Container**:
-   - Build assets: `npm run build`
-   - Start container: `node dist/server.cjs` (listening on port 3000)
+Deploy the rules to the intended Firebase project and database before starting the app against it. If using the CLI, first [configure the target database and rules file in `firebase.json`](https://firebase.google.com/docs/rules/manage-deploy); this repository does not ship that CLI config.
+
+```bash
+npm run build
+```
+
+Set `NODE_ENV=production` before starting the bundled server. On macOS/Linux, run `NODE_ENV=production npm start`. In Windows PowerShell, run `$env:NODE_ENV = 'production'; npm start`. Set `GEMINI_API_KEY` in the host's server environment for deployed runs. The server listens on port 3000, so configure the hosting runtime to route traffic to that port.
